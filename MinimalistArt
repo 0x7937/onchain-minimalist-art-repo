@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: MIT
+function supportsInterface(bytes4 interfaceId) public view override(ERC721, ERC721Enumerable) returns (bool) {
+return super.supportsInterface(interfaceId);
+}
+
+
+/// @notice Build a simple Japanese-minimalist SVG
+function buildSVG(uint256 id) public view returns (string memory) {
+require(_exists(id), "Nonexistent token");
+Piece memory p = pieces[id - 1];
+
+
+// derive a few deterministic layout values from seed
+uint256 s = p.seed;
+uint256 sunX = 50 + (s % 21) - 10; // center +-10
+uint256 sunY = 28 + ((s / 100) % 11) - 5;
+uint256 sunR = 8 + ((s / 1000) % 6); // radius 8-13
+uint256 strokeX = 12 + ((s / 10000) % 76); // vertical stroke x position
+
+
+string memory svg = string.concat(
+'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">',
+'<rect width="100" height="100" fill="', p.bg, '"/>',
+// the red sun (accent)
+'<circle cx="', (sunX).toString(), '" cy="', (sunY).toString(), '" r="', (sunR).toString(), '" fill="', p.accent, '" />',
+// a gentle horizon / ground line — a thin rectangle to imply space
+'<rect x="0" y="70" width="100" height="10" fill-opacity="0.02" fill="black" />',
+// a sparse vertical brush stroke (single path)
+'<g stroke="black" stroke-width="1.6" stroke-linecap="round" fill="none">',
+'<path d="M', (strokeX).toString(), ' 35 q 0 -10 6 -12 q -8 4 -6 18 q 2 18 0 26" opacity="0.6" />',
+'</g>',
+// small signature dot (very subtle)
+'<circle cx="90" cy="90" r="0.6" fill-opacity="0.25" fill="black" />',
+'</svg>'
+);
+
+
+return svg;
+}
+
+
+/// @notice Return tokenURI as a data:application/json;base64 string
+function tokenURI(uint256 id) public view override returns (string memory) {
+require(_exists(id), "Nonexistent token");
+Piece memory p = pieces[id - 1];
+string memory svg = buildSVG(id);
+string memory image = string(abi.encodePacked('data:image/svg+xml;base64,', Base64.encode(bytes(svg))));
+
+
+bytes memory dataURI = abi.encodePacked(
+'{',
+'"name":"', p.title, ' #', id.toString(), '",',
+'"description":"On-chain Japanese-minimalist SVG — negative space, single sun, sparse stroke.",',
+'"attributes":[',
+'{"trait_type":"style","value":"Japanese minimalism"},',
+'{"trait_type":"accent","value":"', p.accent, '"}',
+'],',
+'"image":"', image, '"',
+'}'
+);
+
+
+return string(abi.encodePacked('data:application/json;base64,', Base64.encode(dataURI)));
+}
